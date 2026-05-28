@@ -4,12 +4,14 @@ import itertools
 class SeedPattern(SageObject):
     def __init__(self, B, D=None):
         n = B.nrows()
+        if B.ncols() != n:
+            raise ValueError('The input matrix ``B`` should be square.')
         if D is None:
             D = matrix.identity(n)
-        elif D.nrows() != n or D != matrix.diagonal([D[i,i] for i in range(n)]) or prod(map(lambda x: x<0, [D[i,i] for i in range(n)])):
+        elif D.nrows() != n or D.ncols() != n or D != matrix.diagonal([D[i,i] for i in range(n)]) or any(D[i,i] <= 0 for i in range(n)):
             raise ValueError('The input matrix ``D`` should be a diagonal matrix with positive integers of same size with ``B``.')    
-        elif not((B*D).is_skew_symmetric()):
-                raise ValueError('The input matrix ``B`` should be a skew-symmetrizable matrix with symmetrizer ``D``.')
+        if not((B*D).is_skew_symmetric()):
+            raise ValueError('The input matrix ``B`` should be a skew-symmetrizable matrix with symmetrizer ``D``.')
         self._n = n
         self._B = copy(B)
         self._D = D
@@ -99,8 +101,8 @@ class SignCone(SageObject):
         return all(map(lambda x: f.x_trop_transformation(x)[0] in C, rays))
         
     def show(self):
-        print 'rays:', self.rays()
-        print 'presentation matrix: \n', self._pres_mat
+        print('rays:', self.rays())
+        print('presentation matrix: \n', self._pres_mat)
     
     
     
@@ -109,13 +111,13 @@ class SignFan(SeedPattern):
         super(SignFan, self).__init__(B, D)
         n = self._n
         l = len(seq)
-        if list(set(seq)) != range(n) and mentions:
-            print 'The input is NOT fully mutated.'
+        if sorted(set(seq)) != list(range(n)) and mentions:
+            print('The input is NOT fully mutated.')
         cones = [SignCone([], matrix.identity(n), [])]  # list of sign cones.
         for k in range(l):
             new_cones = []
             if k >= 9 and mentions:
-                print 'now calculating', k+1 ,'th mutation'
+                print('now calculating', k+1, 'th mutation')
             for c in cones:
                 for s in [1,-1]:
                     v = (s*c._pres_mat.rows()[seq[k]]).list()
@@ -174,13 +176,13 @@ class SignFan(SeedPattern):
     
     def show(self):
         F = self._cones
-        print 'number of', self.dim(), 'dimensional cones:', self.n(), '\n'
-        print 'list of cones:'
+        print('number of', self.dim(), 'dimensional cones:', self.n(), '\n')
+        print('list of cones:')
         for i in range(self.n()):
-            print '[' , i , ']'
-            print 'sign:', F[i].sign()
-            print 'rays:', F[i].rays()
-            print 'presentation matrix:', '\n', F[i].presentation_matrix(), '\n'
+            print('[', i, ']')
+            print('sign:', F[i].sign())
+            print('rays:', F[i].rays())
+            print('presentation matrix:', '\n', F[i].presentation_matrix(), '\n')
             
     def sings(self):
         F = self._cones
@@ -189,13 +191,13 @@ class SignFan(SeedPattern):
 #------------------Stereographic projection------------------
     def project(self, basis):
         r"""
-        Return the projected fan into the subspace spaned by 'basis'.
+        Return the projected fan into the subspace spanned by 'basis'.
         """
         cones = copy(self._cones)
         vects_list = [c.normal_vectors() for c in cones]
         new_vects_list = []
         for vects in vects_list:
-            vects = SignFan._projector(basis, d[0])
+            vects = SignFan._projector(basis, vects)
             if Polyhedron(ieqs=vects).dim() == 3:
                 if not(vects in new_vects_list):
                     new_vects_list.append(vects)
@@ -237,11 +239,12 @@ class SignFan(SeedPattern):
             raise Exception("The input should be linearly independent")
         proj_vects = []
         for v in vects:
-            proj_vects.append([[0]+vector(v)*vector(b) for b in basis])
+            proj_vects.append([0] + [vector(v)*vector(b) for b in basis])
         return proj_vects
 
     def plot_stereographic_projection(self, figsize=[4,4], axes=True, color='blue', thickness=1, gradation=False, debug=False):
-        v = vector([1,1,1])/sqrt(3)
+        eps = RR(1e-12)
+        v = vector(RR, [1, 1, 1])/sqrt(RR(3))
         M_rot = vector_on_axis_rotation_matrix(v, 2)
         if self.dim() != 3:
             raise ValueError('The input fan should be of dimension 3.')
@@ -259,8 +262,8 @@ class SignFan(SeedPattern):
                 l = len(self._seq)
                 F = self._facets_orderd()
                 if debug:
-                    print l
-                    print len(F)
+                    print(l)
+                    print(len(F))
                 color = []
                 for t in range(l):
                     i = 0
@@ -274,24 +277,24 @@ class SignFan(SeedPattern):
                                     data.append(v)
                                     i = i+1
                     if debug:
-                        print i
+                        print(i)
                     color = color + [t]*i
             data_rot = []
             if debug:
-                print 'clear.'
+                print('clear.')
             for v in data:
-                n = M_rot*((v[0].cross_product(v[1])).normalized())
-                if n[2]>0:
-                    data_rot.append(((M_rot*v[0]).normalized(), (M_rot*v[1]).normalized(), n))
+                n = vector(RR, M_rot*((v[0].cross_product(v[1])).normalized()))
+                if n[2] > 0:
+                    data_rot.append((vector(RR, (M_rot*v[0]).normalized()), vector(RR, (M_rot*v[1]).normalized()), n))
                 else:
-                    data_rot.append(((M_rot*v[1]).normalized(), (M_rot*v[0]).normalized(), -n))
-            print 'number of facets:', len(data_rot)
+                    data_rot.append((vector(RR, (M_rot*v[1]).normalized()), vector(RR, (M_rot*v[0]).normalized()), -n))
+            print('number of facets:', len(data_rot))
             plots = []
             for i in range(len(data_rot)):
                 a1, a2, n = data_rot[i]
                 # a1, a2 are the points in the (rotated) sphere.
                 # n is the normal vector of the facet generated by a1 and a2.
-                if n[2]!=0:
+                if abs(n[2]) > eps:
                     rad = 1/n[2]
                     cent = -vector([n[0],n[1]])/n[2]
                     p1 = vector([a1[0], a1[1]])/(1-a1[2])
@@ -301,15 +304,18 @@ class SignFan(SeedPattern):
                     else:
                         plots.append(SignFan._arc_mine(cent, rad, p1, p2, figsize, axes, color, thickness, hue=sin(float(color[i])/(l-1))))
                 else:
-                    if a1[2] != 1:
+                    if abs(a1[2] - 1) > eps:
                         p1 = vector([a1[0], a1[1]])/(1-a1[2])
                     else:
                         p1 = vector([a1[0], a1[1]])/0.1
-                    if a2[2] != 1:
+                    if abs(a2[2] - 1) > eps:
                         p2 = vector([a2[0], a2[1]])/(1-a2[2])
                     else:
                         p2 = vector([a2[0], a2[1]])/0.1
-                    plots.append(line([p1, p2]), hue=hue)
+                    if not(gradation):
+                        plots.append(line([p1, p2], color=color, thickness=thickness))
+                    else:
+                        plots.append(line([p1, p2], hue=sin(float(color[i])/(l-1)), thickness=thickness))
             return sum(plots)
     
     
@@ -335,8 +341,8 @@ class MutationLoop(SeedPattern):
         return self.trace(0).b_matrix()
             
     def show(self):
-        print 'sequence of vertices:', self._seq
-        print 'permutation:', self._perm
+        print('sequence of vertices:', self._seq)
+        print('permutation:', self._perm)
         
     def length(self):
         return len(self._seq)
@@ -357,7 +363,7 @@ class MutationLoop(SeedPattern):
     
     def compose(self, f, show=True):
         r"""
-        Retrun the mutation loop as ``f*self``.
+        Return the mutation loop as ``f*self``.
         """
         if self.base_matrix() != f.base_matrix():
             raise ValueError('The input should be have the same base matrix to self.')
@@ -388,6 +394,12 @@ class MutationLoop(SeedPattern):
         seq = self._seq
         l = self.length()
         seq_con = []
+        if l == 1:
+            print('The input loop is identity.')
+            self._seq = []
+            self._B = self.base_matrix()
+            self._tr = []
+            return
         for i in range(l):
             if i == 0:
                 if seq[i] != seq[i+1]:
@@ -398,9 +410,9 @@ class MutationLoop(SeedPattern):
             elif not(seq[i] == seq[i+1] or seq[i] == seq[i-1]):
                 seq_con.append(seq[i])
         if seq_con == []:
-            print 'The input loop is identity.'
+            print('The input loop is identity.')
         else:
-            print 'contracted sequence of vertices:', seq_con
+            print('contracted sequence of vertices:', seq_con)
         self._seq = seq_con
         self._B = self.base_matrix()
         self._tr = []
@@ -417,13 +429,13 @@ class MutationLoop(SeedPattern):
         if B_r[k_r0, k_r1] == 0:
             self._seq[r] = k_r1
             self._seq[r+1] = k_r0
-            print 'deformed sequence of vertices:', self._seq
-            print 'deformed permutation:', self._perm
+            print('deformed sequence of vertices:', self._seq)
+            print('deformed permutation:', self._perm)
         elif B_r[k_r0, k_r1].abs() == 1:
             self._seq[r] = k_r1
             self._seq[r+1] = k_r0
             self._seq.insert(r+2, k_r1)
-            for i in [r+3..l]:
+            for i in range(r+3, l+1):
                 if self._seq[i] == k_r0:
                     self._seq[i] = k_r1
                 elif self._seq[i] == k_r1:
@@ -431,10 +443,10 @@ class MutationLoop(SeedPattern):
             perm = copy(self._perm)
             self._perm[k_r1] = perm[k_r0]
             self._perm[k_r0] = perm[k_r1]
-            print 'deformed sequence of vertices:', self._seq
-            print 'deformed permutation:', self._perm
+            print('deformed sequence of vertices:', self._seq)
+            print('deformed permutation:', self._perm)
         else:
-            print 'Cannot deform at', r
+            print('Cannot deform at', r)
         self._B = self.base_matrix()
         self._tr = []
         for v in self._seq:
@@ -525,35 +537,42 @@ class MutationLoop(SeedPattern):
         return F
     
     def sign_fan(self, mentions=True):
-        return SignFan(self.base_matrix(), self._seq, self._perm, mentions=mentions)
+        return SignFan(self.base_matrix(), self._seq, self._perm, D=self._D, mentions=mentions)
     
     def fixed_points_in_x(self, trace=False):
         r"""
-        Return the fixed poins in PX^trop and whose stretch factors.
+        Return the fixed points in PX^trop and their stretch factors.
         
         INPUT:
-        - ``trace`` -- bool(default ``False``); whether print signs being processed.
+        - ``trace`` -- bool(default ``False``); whether to print the signs being processed.
         """
         f = self
         l = f.length()
         seq = f._seq
         pts = []
         F = f.sign_fan()._cones
-        print len(F), 'max dimensional cones.'
+        print(len(F), 'max dimensional cones.')
         for c in F:
             if trace:
-                print c._sign
+                print(c._sign)
             P = Polyhedron(ieqs=c._ieqs)
             E = c._pres_mat
-            for v in E.eigenvectors_right():
-                if (v[0] in RR) and (v[0] > 0):
+            eigenvectors = E.change_ring(RDF).eigenvectors_right()
+            for v in eigenvectors:
+                if (v[0] in RR) and (RR(v[0]) > 0):
                     for vect in v[1]:
+                        vect = vector(vect)
                         if (vect in P) or (-vect in P):
                             e = -(-1)^int(vect in P)
-                            pts.append([e*vect, v[0]])
+                            fixed = e*vect
+                            for x in fixed:
+                                if abs(RR(x)) > RR(1e-12):
+                                    fixed = fixed / x
+                                    break
+                            pts.append([fixed, v[0]])
                             if trace:
-                                print 'coordinate:', e*vect
-                                print 'stretch factor', v[0],'\n'
+                                print('coordinate:', fixed)
+                                print('stretch factor', v[0], '\n')
         pts_uniq = []
         for x in pts:
             if x not in pts_uniq:
@@ -568,26 +587,26 @@ class MutationLoop(SeedPattern):
             if c.is_invariant(self):
                 inv_cones.append(c)
         if inv_cones == [] and mentions:
-            print 'There is no invariant cone in sign fan of self^' + str(M) + '.'
+            print('There is no invariant cone in sign fan of self^' + str(M) + '.')
         else:
             if show:
-                print 'Find the invariant cones:'
+                print('Find the invariant cones:')
                 for i in range(len(inv_cones)):
-                    print '[' + str(i+1) + ']:'
+                    print('[' + str(i+1) + ']:')
                     inv_cones[i].show()
-                    print '\n'
+                    print('\n')
         return inv_cones
     
     def iterated_trial_in_x(self, x, m=100, trace=False, err=10^-4, pm=False):
         r"""
-        This method is an itarated trial in PX^trop.
+        This method is an iterated trial in PX^trop.
         If 'x' is converging to a point, then return the sign at the point.
         
         INPUT:
         - ``x`` -- a point in X^trop
         - ``m`` -- (default: 100) a number of times to hit
-        - ``trace`` -- bool(default: ``False``); whether print coordinates and signs during ``x`` is wandering
-        - ``err`` -- arrowable error (default: 10^-4)
+        - ``trace`` -- bool(default: ``False``); whether to print coordinates and signs while ``x`` is being iterated
+        - ``err`` -- allowable error (default: 10^-4)
         """
         f = self
         x = vector(x).normalized().n().list()
@@ -596,33 +615,32 @@ class MutationLoop(SeedPattern):
             data = f.x_trop_transformation(x_before)
             x = vector(data[0]).normalized().n().list()
             if trace:
-                print '[', i+1, ']'
+                print('[', i+1, ']')
                 if not(pm):
-                    print 'x=', x, '\n', 'sign:', data[2], '\n' #, data[1], '\n'
+                    print('x=', x, '\n', 'sign:', data[2], '\n') #, data[1], '\n'
                 else:
-                    print 'x=', x, '\n', 'sign:', pm_conv(data[2]), '\n' #, data[1], '\n'
+                    print('x=', x, '\n', 'sign:', pm_conv(data[2]), '\n') #, data[1], '\n'
             x_diff = list(vector(x) - vector(x_before))
             if all(map(lambda x:x.abs()<err, x_diff)):
                 if trace:
-                    print 'converged!'
-                    print 'sign=', data[2], '\n', 'matrix=', '\n', data[1], '\n'
+                    print('converged!')
+                    print('sign=', data[2], '\n', 'matrix=', '\n', data[1], '\n')
                 break
         if i == m-1:
-            print 'he still wandering now...'
+            print('he still wandering now...')
             if not(trace):
-                print x
+                print(x)
         else:
-            eigen_vects = data[1].eigenvectors_right()
-            eigen_vals = [eigen_vects[l][0] for l in range(len(eigen_vects))]
-            lyap = max(v.abs() for v in eigen_vals)
-            lyap_index = eigen_vals.index(lyap or -lyap)
-            eigen_vect = eigen_vects[lyap_index][1][0].normalized().n().list()
+            eigen_vects = data[1].change_ring(RDF).eigenvectors_right()
+            eigen_data = max(eigen_vects, key=lambda v: abs(v[0]))
+            lyap = RR(abs(eigen_data[0]))
+            eigen_vect = vector(eigen_data[1][0]).normalized().n().list()
             check_p = list(vector(eigen_vect) - vector(f.x_trop_transformation(eigen_vect)[0]).normalized().n())
             check_m = list(-vector(eigen_vect) - vector(f.x_trop_transformation(list(-vector(eigen_vect)))[0]).normalized().n())
             if all(map(lambda x:x.abs()<err, check_p)):
-                print 'eigen value=',lyap, '\n', 'eigen vector=', eigen_vect
+                print('eigen value=', lyap, '\n', 'eigen vector=', eigen_vect)
             elif all(map(lambda x:x.abs()<err, check_m)):
-                print 'eigen value=',lyap, '\n', 'eigen vector=', list(-vector(eigen_vect))
+                print('eigen value=', lyap, '\n', 'eigen vector=', list(-vector(eigen_vect)))
             return data[2]
         
     def _may_conv_in_x(self, x, m=100, err=10^-4):
@@ -639,14 +657,14 @@ class MutationLoop(SeedPattern):
         
     def iterated_trial_in_a(self, a, m=100, trace=False, err=10^-4):
         r"""
-        This method is an itarated trial in PA^trop.
+        This method is an iterated trial in PA^trop.
         If 'a' is converging to a point, then return the sign at the point.
         
         INPUT:
         - ``a`` -- a point in A^trop
         - ``m`` -- a number of times to hit
-        - ``trace`` -- bool(default: ``False``); whether print coordinates and signs during ``a`` is wandering
-        - ``err`` -- arrowable error (default: 10^-4)
+        - ``trace`` -- bool(default: ``False``); whether to print coordinates and signs while ``a`` is being iterated
+        - ``err`` -- allowable error (default: 10^-4)
         """
         f = self
         a = vector(a).normalized().n().list()
@@ -655,24 +673,23 @@ class MutationLoop(SeedPattern):
             data = f.a_trop_transformation(a_before)
             a = vector(data[0]).normalized().n().list()
             if trace:
-                print '[', i+1, '] \n', 'a=', a, '\n', 'sign:', data[2], '\n' #, data[1], '\n'
+                print('[', i+1, '] \n', 'a=', a, '\n', 'sign:', data[2], '\n') #, data[1], '\n'
             a_diff = list(vector(a) - vector(a_before))
             if all(map(lambda x:x.abs()<err, a_diff)):
                 if trace:
-                    print 'converged!'
-                    print 'sign=', data[2], '\n', 'matrix=', '\n', data[1], '\n'
+                    print('converged!')
+                    print('sign=', data[2], '\n', 'matrix=', '\n', data[1], '\n')
                 break
         if i == m-1:
-            print 'he still wandering now...'
+            print('he still wandering now...')
             if not(trace):
-                print a
+                print(a)
         else:
-            eigen_vects = data[1].eigenvectors_right()
-            eigen_vals = [eigen_vects[l][0] for l in range(len(eigen_vects))]
-            lyap = max(v.abs() for v in eigen_vals)
-            lyap_index = eigen_vals.index(lyap or -lyap)
-            eigen_vect = eigen_vects[lyap_index][1][0].normalized().n().list()
-            print 'eigen value=',lyap, '\n', 'eigen vector=', eigen_vect
+            eigen_vects = data[1].change_ring(RDF).eigenvectors_right()
+            eigen_data = max(eigen_vects, key=lambda v: abs(v[0]))
+            lyap = RR(abs(eigen_data[0]))
+            eigen_vect = vector(eigen_data[1][0]).normalized().n().list()
+            print('eigen value=', lyap, '\n', 'eigen vector=', eigen_vect)
             return data[2]
     
     def c_matrix(self):
@@ -697,10 +714,10 @@ class MutationLoop(SeedPattern):
         That is, carry out the 'inductive check method' in the range of ``M`` times. (cf. [IK, Section 5.1](https://arxiv.org/pdf/1911.07587.pdf))
 
         INPUT:
-        - ``rays`` -- a list of (list of) vectors in ``RR^self.n()`` generates a strictry convex cone
+        - ``rays`` -- a list of (list of) vectors in ``RR^self.n()`` generating a strictly convex cone
         - ``M`` -- (default: ``5``); a positive integer; the range of the induction method
         - ``m`` -- (default: ``50``); a positive integer; the range of the time to chasing the movement of the rays
-        - ``mentions`` -- (default: ``True``); if ``True``, print some mentions; if you are worrywart, we recommend to input as ``True``
+        - ``mentions`` -- (default: ``True``); if ``True``, print progress messages
         """       
         C = Cone(rays)
         if not(C.is_strictly_convex()):
@@ -713,7 +730,6 @@ class MutationLoop(SeedPattern):
                 flag = [False for v in rays]
                 ind = []
                 j = 0
-                F = self.sign_fan().cones()
                 for v in rays:
                     for i in range(m):
                         v = self.x_trop_transformation(v)[0]
@@ -723,14 +739,16 @@ class MutationLoop(SeedPattern):
                             flag[j] = True
                             break
                     j += 1
+                if not all(flag):
+                    continue
                 index = ind[0]
-                if all(flag) and all(map(lambda x : x == index, ind)):
+                if all(x == index for x in ind):
                     if not(lim_cone):
                         return True
                     else:
                         return inv_sign_cones[index]
         if mentions:
-            print 'May self is NOT sign-stable on the cone of the input rays.'
+            print('``self`` may NOT be sign-stable on the cone generated by the input rays.')
         return False
     
     def _may_be_sign_stable(self, rays, m=50, lim_cone=False, mentions=True, detail=False):
@@ -739,6 +757,8 @@ class MutationLoop(SeedPattern):
             raise ValueError('The input should be strictly convex.')
         rays = [list(v) for v in C.rays()]
         conv_cand = [self._may_conv_in_x(ray, m, err=10^-6) for ray in rays]
+        if any(v is False for v in conv_cand):
+            return False
         ray_diff = [list(vector(conv_cand[i]) - vector(conv_cand[i+1])) for i in range(len(rays)-1)]
         if all([all(map(lambda x:x.abs()<10^-2, diff)) for diff in ray_diff]):
             if detail:
@@ -770,6 +790,8 @@ class MutationLoop(SeedPattern):
                             flag_p[j] = True
                             break
                     j += 1
+                if not all(flag_p):
+                    continue
                 index_p = ind_p[0]
                 for v in rays_m:
                     for i in range(m):
@@ -780,26 +802,30 @@ class MutationLoop(SeedPattern):
                             flag_m[j] = True
                             break
                     j += 1
+                if not all(flag_m):
+                    continue
                 index_m = ind_m[0]
-                if all(flag_p) and all(flag_m) and all(map(lambda x : x == index, ind)):
-                    if max([x.abs() for x in inv_sign_cones[index_p].presentation_matrix().eigenvalues()]) - max([x.abs() for x in inv_sign_cones[index_p].presentation_matrix().eigenvalues()]) < 10^-5:
+                if all(x == index_p for x in ind_p) and all(x == index_m for x in ind_m):
+                    rho_p = spectral_radius_numeric(inv_sign_cones[index_p].presentation_matrix())
+                    rho_m = spectral_radius_numeric(inv_sign_cones[index_m].presentation_matrix())
+                    if abs(rho_p - rho_m) < 10^-5:
                         return True
-        print '``self`` may be NOT basic sign-stable.'
+        print('``self`` may be NOT basic sign-stable.')
             
     def may_be_basic_sign_stable(self, m=50):
         n = self._n
         rays_p = [matrix.identity(n).rows()[i] for i in range(n)]
         rays_m = [-matrix.identity(n).rows()[i] for i in range(n)]
-        x_p = self.may_be_sign_stable(rays_p, detail=True)
-        x_m = self.may_be_sign_stable(rays_m, detail=True)
+        x_p = self._may_be_sign_stable(rays_p, m=m, detail=True)
+        x_m = self._may_be_sign_stable(rays_m, m=m, detail=True)
         if x_p is not False and x_m is not False:
             x_p = self.x_trop_transformation(x_p)
             x_m = self.x_trop_transformation(x_m)
-            if (max([v.abs().n() for v in x_p[1].eigenvalues()]) - max([v.abs().n() for v in x_m[1].eigenvalues()])).abs() < 10^-3:
+            if abs(spectral_radius_numeric(x_p[1]) - spectral_radius_numeric(x_m[1])) < 10^-3:
                 if x_p[2] == x_m[2]:
-                    print '``self`` may be sign stable on C^+ cup C^-.'
+                    print('``self`` may be sign stable on C^+ cup C^-.')
                 else:
-                    print '``self`` may be two-sided sign stable.'
+                    print('``self`` may be two-sided sign stable.')
                 return True
         else:
             return False
@@ -807,6 +833,9 @@ class MutationLoop(SeedPattern):
 
 #---------------------Other functions---------------------
         
+def spectral_radius_numeric(M):
+    return max([RR(abs(v)) for v in M.change_ring(CDF).eigenvalues()])
+
 def sign(x):
     err = 10^-10
     if x.abs() < err:
@@ -844,7 +873,7 @@ def Signs(l, zero = True): ## Return the list of signs of length ''l''.
             a = x%p
             expand.append(a)
             if x-a != 0:
-                x = (x-a)/p
+                x = (x-a)//p
             else:
                 x=0
         sg = [sgn[s] for s in expand]
