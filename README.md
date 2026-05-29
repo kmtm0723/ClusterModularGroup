@@ -20,11 +20,14 @@ helper methods.
 ## Requirements
 
 - SageMath 10.x
-- Jupyter Notebook or VS Code with a SageMath Jupyter kernel
+- Jupyter Notebook or VS Code using either a SageMath Jupyter kernel or the
+  Python interpreter from a SageMath installation
 
-The notebook was checked locally with the `sagemath-proper` SageMath kernel.
-If VS Code is launched from WSL with `code .`, the SageMath kernel should be
-available from the notebook kernel selector.
+The notebook does not depend on a version-specific kernel name such as
+`SageMath 10.5` or `SageMath 10.9`. Its first code cell imports `sage.all` and
+loads `cluster_modular_group.sage` through Sage's loader, so it can run with a
+standard SageMath kernel or with Python launched from SageMath, for example
+`sage -python`.
 
 ## Basic Usage
 

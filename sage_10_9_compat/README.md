@@ -1,8 +1,10 @@
-SageMath 10.9 compatibility workspace
+SageMath 10.x compatibility workspace
 =====================================
 
-This directory marks the compatibility update work for SageMath 10.9, the
-current stable SageMath release checked on 2026-05-28.
+This directory marks the compatibility update work for recent SageMath 10.x
+environments. The notebook should not depend on a version-specific kernel name;
+it can run with a standard SageMath kernel or with Python launched from a
+SageMath installation.
 
 Canonical files updated in the repository root:
 

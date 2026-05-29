@@ -621,7 +621,7 @@ class MutationLoop(SeedPattern):
                 else:
                     print('x=', x, '\n', 'sign:', pm_conv(data[2]), '\n') #, data[1], '\n'
             x_diff = list(vector(x) - vector(x_before))
-            if all(map(lambda x:x.abs()<err, x_diff)):
+            if all(map(lambda x:abs_value(x)<err, x_diff)):
                 if trace:
                     print('converged!')
                     print('sign=', data[2], '\n', 'matrix=', '\n', data[1], '\n')
@@ -637,9 +637,9 @@ class MutationLoop(SeedPattern):
             eigen_vect = vector(eigen_data[1][0]).normalized().n().list()
             check_p = list(vector(eigen_vect) - vector(f.x_trop_transformation(eigen_vect)[0]).normalized().n())
             check_m = list(-vector(eigen_vect) - vector(f.x_trop_transformation(list(-vector(eigen_vect)))[0]).normalized().n())
-            if all(map(lambda x:x.abs()<err, check_p)):
+            if all(map(lambda x:abs_value(x)<err, check_p)):
                 print('eigen value=', lyap, '\n', 'eigen vector=', eigen_vect)
-            elif all(map(lambda x:x.abs()<err, check_m)):
+            elif all(map(lambda x:abs_value(x)<err, check_m)):
                 print('eigen value=', lyap, '\n', 'eigen vector=', list(-vector(eigen_vect)))
             return data[2]
         
@@ -651,7 +651,7 @@ class MutationLoop(SeedPattern):
             data = f.x_trop_transformation(x_before)
             x = vector(data[0]).normalized().n().list()
             x_diff = list(vector(x) - vector(x_before))
-            if all(map(lambda x:x.abs()<err, x_diff)):
+            if all(map(lambda x:abs_value(x)<err, x_diff)):
                 return x
         return False
         
@@ -675,7 +675,7 @@ class MutationLoop(SeedPattern):
             if trace:
                 print('[', i+1, '] \n', 'a=', a, '\n', 'sign:', data[2], '\n') #, data[1], '\n'
             a_diff = list(vector(a) - vector(a_before))
-            if all(map(lambda x:x.abs()<err, a_diff)):
+            if all(map(lambda x:abs_value(x)<err, a_diff)):
                 if trace:
                     print('converged!')
                     print('sign=', data[2], '\n', 'matrix=', '\n', data[1], '\n')
@@ -760,7 +760,7 @@ class MutationLoop(SeedPattern):
         if any(v is False for v in conv_cand):
             return False
         ray_diff = [list(vector(conv_cand[i]) - vector(conv_cand[i+1])) for i in range(len(rays)-1)]
-        if all([all(map(lambda x:x.abs()<10^-2, diff)) for diff in ray_diff]):
+        if all([all(map(lambda x:abs_value(x)<10^-2, diff)) for diff in ray_diff]):
             if detail:
                 return conv_cand[0]
             else:
@@ -836,9 +836,15 @@ class MutationLoop(SeedPattern):
 def spectral_radius_numeric(M):
     return max([RR(abs(v)) for v in M.change_ring(CDF).eigenvalues()])
 
+def abs_value(x):
+    try:
+        return x.abs()
+    except AttributeError:
+        return abs(x)
+
 def sign(x):
     err = 10^-10
-    if x.abs() < err:
+    if abs_value(x) < err:
         return 0
     elif x>0:
         return 1
